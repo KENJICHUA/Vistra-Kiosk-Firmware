@@ -120,90 +120,47 @@ float readDistanceCM() {
 // Only run these on sensors that are missing: a re-init restarts ranging or
 // clears the FIFO, which would abort a measurement that is in progress.
 
-bool reinitTof(bool verbose) {
-  if (verbose) {
-    Serial.println(F("Re-initializing VL53L1X..."));
-  }
-  if (vl53l1x.begin(VL53L1X_ADDR, &Wire)) {
-    if (vl53l1x.startRanging()) {
-      vl53l1x.setTimingBudget(100);
-      g_tofReady = true;
-      if (verbose) {
-        Serial.println(F("VL53L1X READY"));
-      }
-      return true;
-    }
+bool reinitTof() {
+  if (vl53l1x.begin(VL53L1X_ADDR, &Wire) && vl53l1x.startRanging()) {
+    vl53l1x.setTimingBudget(100);
+    g_tofReady = true;
+    return true;
   }
   g_tofReady = false;
-  if (verbose) {
-    Serial.println(F("VL53L1X NOT FOUND"));
-  }
   return false;
 }
 
-bool reinitMlx(bool verbose) {
-  if (verbose) {
-    Serial.println(F("Re-initializing MLX90614..."));
-  }
+bool reinitMlx() {
   g_mlxReady = i2cDeviceExists(MLX90614_ADDR);
-  if (verbose) {
-    Serial.println(g_mlxReady ? F("MLX90614 READY") : F("MLX90614 NOT FOUND"));
-  }
   return g_mlxReady;
 }
 
-bool reinitHeart(bool verbose) {
-  if (verbose) {
-    Serial.println(F("Re-initializing MAX30102..."));
-  }
+bool reinitHeart() {
   if (max30102.begin(Wire, I2C_SPEED_STANDARD)) {
     max30102.setup(0x2A, 4, 2, 100, 411, 4096);
     max30102.setPulseAmplitudeRed(0x2A);
     max30102.setPulseAmplitudeIR(0x2A);
     max30102.setPulseAmplitudeGreen(0);
     g_heartReady = true;
-    if (verbose) {
-      Serial.println(F("MAX30102 READY"));
-    }
     return true;
   }
   g_heartReady = false;
-  if (verbose) {
-    Serial.println(F("MAX30102 NOT FOUND"));
-  }
   return false;
 }
 
-bool reinitWeight(bool verbose) {
-  if (verbose) {
-    Serial.println(F("Re-initializing HX711 weight sensor..."));
-  }
+bool reinitWeight() {
   weightSensor.begin(HX711_DOUT_PIN, HX711_SCK_PIN);
   weightSensor.set_scale(g_weightScaleFactor);
   weightSensor.set_offset(static_cast<long>(g_weightOffset));
 
   // Bounded read: a missing HX711 must not block the firmware.
   long raw = 0;
-  if (!readRawWeight(raw, WEIGHT_READ_TIMEOUT_MS)) {
-    g_weightReady = false;
-    if (verbose) {
-      Serial.println(F("HX711 NOT FOUND"));
-    }
-    return false;
-  }
-  g_weightReady = true;
-  if (verbose) {
-    Serial.println(F("HX711 READY"));
-  }
-  return true;
+  g_weightReady = readRawWeight(raw, WEIGHT_READ_TIMEOUT_MS);
+  return g_weightReady;
 }
 
 // ---- Rescan: probe, then re-init only the sensors that are missing ----
-bool rescanSensors(bool verbose) {
-  if (verbose) {
-    Serial.println(F("Rescanning sensors..."));
-  }
-
+bool rescanSensors() {
   bool oldTof = g_tofReady;
   bool oldHeart = g_heartReady;
   bool oldMlx = g_mlxReady;
@@ -221,35 +178,20 @@ bool rescanSensors(bool verbose) {
   }
 
   if (!g_tofReady) {
-    reinitTof(verbose);
+    reinitTof();
   }
   if (!g_mlxReady) {
-    reinitMlx(verbose);
+    reinitMlx();
   }
   if (!g_heartReady) {
-    reinitHeart(verbose);
+    reinitHeart();
   }
   if (!g_weightReady) {
-    reinitWeight(verbose);
+    reinitWeight();
   }
 
-  bool anyChanged = false;
-  if (oldTof != g_tofReady) anyChanged = true;
-  if (oldHeart != g_heartReady) anyChanged = true;
-  if (oldMlx != g_mlxReady) anyChanged = true;
-  if (oldWeight != g_weightReady) anyChanged = true;
-
-  if (verbose) {
-    Serial.println(F("Rescan complete."));
-  }
-  return anyChanged;
-}
-
-// ---- Quiet periodic refresh: JSON output only when a flag changes ----
-bool autoRefreshSensors() {
-  bool changed = rescanSensors(false);
-  if (changed) {
-    printSensorStatus("changed");
-  }
-  return changed;
+  return oldTof != g_tofReady ||
+         oldHeart != g_heartReady ||
+         oldMlx != g_mlxReady ||
+         oldWeight != g_weightReady;
 }

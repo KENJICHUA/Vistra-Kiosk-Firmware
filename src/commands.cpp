@@ -266,7 +266,7 @@ void dispatchCommand(const char* cmd) {
   } else if (strncmp(cmd, "CAL ", 4) == 0) {
     handleCalCommand(cmd + 4);
   } else if (strcmp(cmd, "RESCAN") == 0) {
-    bool changed = rescanSensors(false); // JSON-only output for the host
+    bool changed = rescanSensors();
     Serial.print(F("{\"type\":\"rescan\",\"status\":\"success\",\"changed\":"));
     Serial.print(changed ? F("true") : F("false"));
     Serial.println(F("}"));

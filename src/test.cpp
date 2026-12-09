@@ -109,7 +109,7 @@ TestResult testHeart() {
   while (millis() - start < TEST_HEART_TIMEOUT_MS) {
     max30102.check();
     if (max30102.available()) {
-      ir = max30102.getIR();
+      ir = max30102.getFIFOIR();
       max30102.nextSample();
     }
     if (ir > FINGER_THRESHOLD) {

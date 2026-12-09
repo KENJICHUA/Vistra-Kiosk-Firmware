@@ -64,7 +64,9 @@ void loop() {
   // sensor is never restarted, and it prints a JSON line only on a change.
   if (now - lastRescan >= RESCAN_INTERVAL_MS) {
     lastRescan = now;
-    autoRefreshSensors();
+    if (rescanSensors()) {
+      printSensorStatus("changed");
+    }
   }
 
   processSerial();

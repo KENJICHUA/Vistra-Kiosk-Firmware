@@ -5,14 +5,17 @@
 static uint32_t g_irBuffer[HEART_BUFFER_SIZE];
 static uint32_t g_redBuffer[HEART_BUFFER_SIZE];
 
-// ---- Internal: acquire one red/IR sample with timeout ----
+// ---- Internal: acquire one red/IR sample from the FIFO head with timeout ----
+// Use getFIFORed/getFIFOIR + nextSample, so each sample is used exactly once
+// and stays in acquisition order. getRed/getIR return the newest sample, which
+// gives duplicates and breaks the rate assumption of the SpO2 algorithm.
 static bool getHeartSample(uint32_t& red, uint32_t& ir, unsigned long timeoutMs = 1000) {
   unsigned long start = millis();
   while (millis() - start < timeoutMs) {
     max30102.check();
     if (max30102.available()) {
-      red = max30102.getRed();
-      ir = max30102.getIR();
+      red = max30102.getFIFORed();
+      ir = max30102.getFIFOIR();
       max30102.nextSample();
       return true;
     }
@@ -32,27 +35,27 @@ void measureHeart() {
   // Wait for finger
   unsigned long fingerWait = millis();
   while (true) {
-    uint32_t ir = max30102.getIR();
-    if (ir > FINGER_THRESHOLD) {
+    uint32_t red;
+    uint32_t ir;
+    if (getHeartSample(red, ir, 250) && ir > FINGER_THRESHOLD) {
       break;
     }
     if (millis() - fingerWait > 15000) {
       Serial.println(F("{\"type\":\"heart\",\"status\":\"no_finger\"}"));
       return;
     }
-    delay(50);
   }
 
   // Stabilize finger
   Serial.println(F("{\"type\":\"heart\",\"status\":\"stabilizing\"}"));
   unsigned long stabilizeTimer = millis();
   while (millis() - stabilizeTimer < 2000) {
-    uint32_t ir = max30102.getIR();
-    if (ir < FINGER_REMOVED_THRESHOLD) {
+    uint32_t red;
+    uint32_t ir;
+    if (getHeartSample(red, ir, 250) && ir < FINGER_REMOVED_THRESHOLD) {
       Serial.println(F("{\"type\":\"heart\",\"status\":\"finger_removed\"}"));
       return;
     }
-    delay(50);
   }
 
   max30102.clearFIFO();
@@ -90,18 +93,6 @@ void measureHeart() {
     maxim_heart_rate_and_oxygen_saturation(
       g_irBuffer, HEART_BUFFER_SIZE, g_redBuffer,
       &spo2, &validSPO2, &heartRate, &validHeartRate);
-
-    // Diagnostic output
-    Serial.print(F("WINDOW "));
-    Serial.print(window + 1);
-    Serial.print(F(" -> BPM: "));
-    Serial.print(heartRate);
-    Serial.print(F(" | SpO2: "));
-    Serial.print(spo2);
-    Serial.print(F(" | HR Valid: "));
-    Serial.print(validHeartRate);
-    Serial.print(F(" | SpO2 Valid: "));
-    Serial.println(validSPO2);
 
     // Store valid window
     if (validHeartRate && validSPO2 &&
@@ -202,19 +193,10 @@ void measureHeart() {
   int finalBPM = medianInt(filteredBPM, filteredCount);
   int finalSPO2 = medianInt(filteredSPO2, filteredCount);
 
-  // Apply heart calibration to BPM only: calibrated = raw * scale + offset.
-  // SpO2 is a percentage and must not use the BPM calibration.
-  int calibratedBPM = static_cast<int>(finalBPM * g_heartCalScale + g_heartCalOffset);
-  int calibratedSPO2 = finalSPO2;
-
-  // Clamp to valid ranges
-  if (calibratedBPM < MIN_BPM) calibratedBPM = MIN_BPM;
-  if (calibratedBPM > MAX_BPM) calibratedBPM = MAX_BPM;
-  if (calibratedSPO2 < MIN_SPO2) calibratedSPO2 = MIN_SPO2;
-  if (calibratedSPO2 > MAX_SPO2) calibratedSPO2 = MAX_SPO2;
-
-  finalBPM = calibratedBPM;
-  finalSPO2 = calibratedSPO2;
+  // Apply heart calibration to BPM only; SpO2 is a percentage and stays raw.
+  finalBPM = static_cast<int>(finalBPM * g_heartCalScale + g_heartCalOffset);
+  if (finalBPM < MIN_BPM) finalBPM = MIN_BPM;
+  if (finalBPM > MAX_BPM) finalBPM = MAX_BPM;
 
   // Stability label
   const char* stability;

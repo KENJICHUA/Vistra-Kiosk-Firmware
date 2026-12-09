@@ -4,14 +4,10 @@
 char g_cmdBuf[kCmdBufferSize + 1];
 size_t g_cmdLen = 0;
 
-// ---- Internal helpers ----
-static void trimNewline(char* buf) {
-  size_t len = strlen(buf);
-  while (len > 0 && (buf[len - 1] == '\n' || buf[len - 1] == '\r')) {
-    buf[--len] = '\0';
-  }
-}
+// True while the rest of an over-long line is being thrown away.
+static bool g_lineOverflow = false;
 
+// ---- Internal helpers ----
 static void toUpperInPlace(char* buf) {
   for (char* p = buf; *p; ++p) {
     if (*p >= 'a' && *p <= 'z') {
@@ -27,16 +23,18 @@ void processSerial() {
 
     // Newline terminates a command
     if (c == '\n' || c == '\r') {
+      if (g_lineOverflow) {
+        // The error was reported when the buffer filled up; drop the line.
+        g_lineOverflow = false;
+        g_cmdLen = 0;
+        continue;
+      }
       if (g_cmdLen > 0) {
         g_cmdBuf[g_cmdLen] = '\0';
-        trimNewline(g_cmdBuf);
         toUpperInPlace(g_cmdBuf);
 
-        // Echo-less dispatch; ignore blank lines
+        // Ignore blank lines
         if (g_cmdBuf[0] != '\0') {
-          Serial.println();
-          Serial.print(F("RECEIVED: "));
-          Serial.println(g_cmdBuf);
           dispatchCommand(g_cmdBuf);
         }
         g_cmdLen = 0;
@@ -49,12 +47,18 @@ void processSerial() {
       continue;
     }
 
+    // Drop the rest of a line that is already too long
+    if (g_lineOverflow) {
+      continue;
+    }
+
     if (g_cmdLen < kCmdBufferSize) {
       g_cmdBuf[g_cmdLen++] = c;
     } else {
-      // Buffer overflow: drop the line and signal the user
+      // Buffer full: drop the line and report once, in JSON
+      g_lineOverflow = true;
       g_cmdLen = 0;
-      Serial.println(F("ERR: command too long"));
+      Serial.println(F("{\"type\":\"error\",\"status\":\"command_too_long\"}"));
     }
   }
 }
