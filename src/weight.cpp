@@ -6,6 +6,17 @@ HX711 weightSensor;
 // ---- Shared weight sensor health flag (actual storage) ----
 bool g_weightReady = false;
 
+// ---- Bounded raw read ----
+// HX711::read() calls wait_ready(), which waits forever when the chip is not
+// connected. Always wait with a timeout first so a missing scale cannot hang.
+bool readRawWeight(long& raw, unsigned long timeoutMs) {
+  if (!weightSensor.wait_ready_timeout(timeoutMs)) {
+    return false;
+  }
+  raw = weightSensor.read();
+  return true;
+}
+
 // ---- Weight sensor initialisation ----
 bool initWeightSensor() {
   Serial.println(F("Initializing HX711 weight sensor..."));
@@ -16,9 +27,10 @@ bool initWeightSensor() {
   weightSensor.set_scale(g_weightScaleFactor);
   weightSensor.set_offset(static_cast<long>(g_weightOffset));
 
-  // Quick sanity read: if the sensor responds, mark ready
-  long raw = weightSensor.read();
-  if (raw <= 0) {
+  // Quick sanity read: if the sensor answers in time, mark it ready.
+  // The raw value can be zero or negative at rest, so only the timeout decides.
+  long raw = 0;
+  if (!readRawWeight(raw, WEIGHT_READ_TIMEOUT_MS)) {
     Serial.println(F("HX711 NOT FOUND"));
     g_weightReady = false;
     return false;
@@ -31,14 +43,40 @@ bool initWeightSensor() {
 
 // ---- Read weight in kg ----
 float readWeightKg(byte samples) {
-  if (!g_weightReady) {
+  if (!g_weightReady || samples == 0) {
     return -999.0f;
   }
 
-  float weight = weightSensor.get_units(samples);
+  // Average the raw samples, but stop at the first read that times out.
+  long total = 0;
+  byte taken = 0;
+  for (byte i = 0; i < samples; i++) {
+    long raw = 0;
+    if (!readRawWeight(raw, WEIGHT_READ_TIMEOUT_MS)) {
+      break;
+    }
+    total += raw;
+    taken++;
+    if (i + 1 < samples) {
+      delay(10); // settle time between samples
+    }
+  }
 
-  // Sanity check: reject -1 (disconnected sensor) and out-of-range values.
-  // Slight negative drift after tare is allowed (down to -2.0 kg).
+  if (taken == 0) {
+    return -999.0f;
+  }
+
+  float scale = weightSensor.get_scale();
+  if (scale == 0.0f) {
+    return -999.0f;
+  }
+
+  double average = static_cast<double>(total) / static_cast<double>(taken);
+  float weight = static_cast<float>(
+      (average - static_cast<double>(weightSensor.get_offset())) /
+      static_cast<double>(scale));
+
+  // Sanity check: slight negative drift after tare is allowed (down to -2.0 kg).
   if (weight < -2.0f || weight > MAX_WEIGHT_KG) {
     return -999.0f;
   }
@@ -48,13 +86,29 @@ float readWeightKg(byte samples) {
 
 // ---- Tare / zero the scale ----
 bool tareWeight(byte samples) {
-  if (!g_weightReady) {
+  if (!g_weightReady || samples == 0) {
     return false;
   }
 
-  weightSensor.tare(samples);
+  // Average raw samples with a timeout instead of the blocking HX711::tare().
+  long total = 0;
+  byte taken = 0;
+  for (byte i = 0; i < samples; i++) {
+    long raw = 0;
+    if (!readRawWeight(raw, WEIGHT_READ_TIMEOUT_MS)) {
+      break;
+    }
+    total += raw;
+    taken++;
+  }
 
-  // Persist the new offset
+  if (taken == 0) {
+    return false;
+  }
+
+  weightSensor.set_offset(total / static_cast<long>(taken));
+
+  // Keep the RAM calibration values in sync
   g_weightOffset = static_cast<float>(weightSensor.get_offset());
   g_weightScaleFactor = weightSensor.get_scale();
 
@@ -68,15 +122,14 @@ void measureWeight() {
     return;
   }
 
-  float weight = readWeightKg(WEIGHT_SAMPLES);
-  if (weight == -999.0f) {
+  long raw = 0;
+  if (!readRawWeight(raw, WEIGHT_READ_TIMEOUT_MS)) {
     Serial.println(F("{\"type\":\"weight\",\"status\":\"read_error\"}"));
     return;
   }
 
-  long raw = weightSensor.read();
-
-  if (raw <= 0) {
+  float weight = readWeightKg(WEIGHT_SAMPLES);
+  if (weight == -999.0f) {
     Serial.println(F("{\"type\":\"weight\",\"status\":\"read_error\"}"));
     return;
   }

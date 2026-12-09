@@ -65,6 +65,7 @@ static constexpr uint8_t HX711_SCK_PIN  = 49;
 static constexpr float  DEFAULT_WEIGHT_SCALE_FACTOR = 1.0f; // raw units per kg
 static constexpr float  DEFAULT_WEIGHT_OFFSET       = 0.0f;  // tare raw value
 static constexpr uint8_t WEIGHT_SAMPLES              = 10;    // samples to average
+static constexpr unsigned long WEIGHT_READ_TIMEOUT_MS = 500;  // max wait for one raw read
 static constexpr float  MIN_WEIGHT_KG               = -5.0f;
 static constexpr float  MAX_WEIGHT_KG               = 500.0f;
 

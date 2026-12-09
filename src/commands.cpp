@@ -1,19 +1,5 @@
 #include "commands.h"
 
-// ---- Internal: STATUS handler ----
-static void printStatus() {
-  Serial.print(F("{\"type\":\"status\","));
-  Serial.print(F("\"tof\":"));
-  Serial.print(g_tofReady ? F("true") : F("false"));
-  Serial.print(F(",\"heart\":"));
-  Serial.print(g_heartReady ? F("true") : F("false"));
-  Serial.print(F(",\"temperature\":"));
-  Serial.print(g_mlxReady ? F("true") : F("false"));
-  Serial.print(F(",\"weight\":"));
-  Serial.print(g_weightReady ? F("true") : F("false"));
-  Serial.println(F("}"));
-}
-
 // ---- Internal: CAL subcommand handlers ----
 static void calShow() {
   calibrationPrint();
@@ -262,7 +248,7 @@ static void handleCalCommand(const char* rest) {
 // ---- Command dispatch ----
 void dispatchCommand(const char* cmd) {
   if (strcmp(cmd, "STATUS") == 0) {
-    printStatus();
+    printSensorStatus();
   } else if (strcmp(cmd, "HEIGHT") == 0) {
     measureHeight();
   } else if (strcmp(cmd, "TEMP") == 0) {
@@ -280,7 +266,7 @@ void dispatchCommand(const char* cmd) {
   } else if (strncmp(cmd, "CAL ", 4) == 0) {
     handleCalCommand(cmd + 4);
   } else if (strcmp(cmd, "RESCAN") == 0) {
-    bool changed = rescanSensors();
+    bool changed = rescanSensors(false); // JSON-only output for the host
     Serial.print(F("{\"type\":\"rescan\",\"status\":\"success\",\"changed\":"));
     Serial.print(changed ? F("true") : F("false"));
     Serial.println(F("}"));

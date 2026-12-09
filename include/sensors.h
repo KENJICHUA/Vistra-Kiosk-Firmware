@@ -22,12 +22,18 @@ bool initSensors();
 float readMLXTemperature(uint8_t reg);
 float readDistanceCM();
 
+// ---- Status output ----
+void printSensorStatus(const char* status = nullptr);  // one JSON line
+
 // ---- Hot-swap / rescan ----
-bool rescanSensors();           // re-detect all sensors, update health flags
-bool reinitTof();               // re-init VL53L1X only
-bool reinitMlx();               // re-init MLX90614 only
-bool reinitHeart();             // re-init MAX30102 only
-bool reinitWeight();            // re-init HX711 only
-bool i2cDeviceExists(uint8_t address);  // I2C device probe (public for rescan)
+// `verbose` prints human-readable progress lines. Use false on the periodic
+// check, which must not add non-JSON text to the protocol stream.
+bool rescanSensors(bool verbose = true);   // probe, then re-init only missing sensors
+bool autoRefreshSensors();                 // quiet periodic probe, JSON only on change
+bool reinitTof(bool verbose = true);       // re-init VL53L1X only
+bool reinitMlx(bool verbose = true);       // re-init MLX90614 only
+bool reinitHeart(bool verbose = true);     // re-init MAX30102 only
+bool reinitWeight(bool verbose = true);    // re-init HX711 only
+bool i2cDeviceExists(uint8_t address);     // I2C device probe (public for rescan)
 
 #endif // VISTRA_SENSORS_H

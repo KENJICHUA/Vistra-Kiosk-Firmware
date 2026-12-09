@@ -60,10 +60,11 @@ void loop() {
   static unsigned long lastRescan = 0;
   unsigned long now = millis();
 
-  // Auto-rescan sensors periodically for hot-swap support
+  // Periodic hot-swap check. It only re-inits missing sensors, so a working
+  // sensor is never restarted, and it prints a JSON line only on a change.
   if (now - lastRescan >= RESCAN_INTERVAL_MS) {
     lastRescan = now;
-    rescanSensors();
+    autoRefreshSensors();
   }
 
   processSerial();

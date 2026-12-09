@@ -15,6 +15,8 @@ extern bool g_weightReady;
 
 // ---- Weight sensor API ----
 bool initWeightSensor();        // initialize HX711, apply calibration
+bool readRawWeight(long& raw, unsigned long timeoutMs = WEIGHT_READ_TIMEOUT_MS);
+                                // bounded raw read; false on timeout
 float readWeightKg(byte samples = WEIGHT_SAMPLES);  // returns weight in kg, or -999 on error
 bool tareWeight(byte samples = WEIGHT_SAMPLES);     // tare / zero the scale
 void measureWeight();           // WEIGHT command handler (JSON output)

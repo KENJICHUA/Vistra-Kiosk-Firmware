@@ -132,10 +132,9 @@ TestResult testWeight() {
     return {TEST_SKIP, -999.0f, "weight sensor not ready"};
   }
 
-  long raw = weightSensor.read();
-
-  if (raw <= 0) {
-    return {TEST_FAIL, (float)raw, "weight sensor not connected"};
+  long raw = 0;
+  if (!readRawWeight(raw, TEST_WEIGHT_TIMEOUT_MS)) {
+    return {TEST_FAIL, -999.0f, "weight sensor not connected"};
   }
 
   float weightKg = readWeightKg(WEIGHT_SAMPLES);
