@@ -202,9 +202,10 @@ void measureHeart() {
   int finalBPM = medianInt(filteredBPM, filteredCount);
   int finalSPO2 = medianInt(filteredSPO2, filteredCount);
 
-  // Apply heart calibration: calibrated = raw * scale + offset
+  // Apply heart calibration to BPM only: calibrated = raw * scale + offset.
+  // SpO2 is a percentage and must not use the BPM calibration.
   int calibratedBPM = static_cast<int>(finalBPM * g_heartCalScale + g_heartCalOffset);
-  int calibratedSPO2 = static_cast<int>(finalSPO2 * g_heartCalScale + g_heartCalOffset);
+  int calibratedSPO2 = finalSPO2;
 
   // Clamp to valid ranges
   if (calibratedBPM < MIN_BPM) calibratedBPM = MIN_BPM;
