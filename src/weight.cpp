@@ -113,6 +113,29 @@ bool tareWeight(byte samples) {
   return true;
 }
 
+// ---- TARE command ----
+void tareScale() {
+  if (!g_weightReady) {
+    printJsonStatus(F("tare"), F("sensor_error"));
+    return;
+  }
+
+  if (!tareWeight(WEIGHT_SAMPLES)) {
+    printJsonStatus(F("tare"), F("read_error"));
+    return;
+  }
+
+  // Persist the new offset so it survives a reboot
+  bool saved = calibrationSave();
+
+  JsonWriter json;
+  json.begin(F("tare"));
+  json.field(F("status"), F("success"));
+  json.field(F("offset"), static_cast<long>(g_weightOffset));
+  json.field(F("saved"), saved);
+  json.end();
+}
+
 // ---- WEIGHT command ----
 void measureWeight() {
   if (!g_weightReady) {

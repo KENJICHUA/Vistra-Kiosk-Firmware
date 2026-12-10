@@ -358,6 +358,8 @@ void dispatchCommand(const char* cmd) {
     measureHeart();
   } else if (strcmp(cmd, "WEIGHT") == 0) {
     measureWeight();
+  } else if (strcmp(cmd, "TARE") == 0) {
+    tareScale();
   } else if (strcmp(cmd, "TEST") == 0) {
     JsonWriter json;
     json.begin(F("test"));

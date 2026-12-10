@@ -16,6 +16,7 @@
  *   TEMP    — hand detection + skin temperature (JSON)
  *   HEART   — finger detection + BPM/SpO2 (JSON)
  *   WEIGHT  — weight measurement (JSON)
+ *   TARE    — zero the scale and save the offset (JSON)
  *   CAL     — calibration management (SHOW/SET/SAVE/LOAD/RESET)
  *   TEST    — sensor self-test (ALL/TOF/TEMP/HEART/WEIGHT/CAL)
  *   RESCAN  — hot-swap: re-detect and re-init all sensors
@@ -57,7 +58,7 @@ void setup() {
 
   Serial.println(F("{\"type\":\"ready\",\"commands\":["
                  "\"STATUS\",\"HEIGHT\",\"TEMP\",\"HEART\","
-                 "\"WEIGHT\",\"CAL\",\"TEST\",\"RESCAN\"]}"));
+                 "\"WEIGHT\",\"TARE\",\"CAL\",\"TEST\",\"RESCAN\"]}"));
 }
 
 void loop() {

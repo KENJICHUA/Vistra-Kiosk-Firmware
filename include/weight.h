@@ -20,5 +20,6 @@ bool readRawWeight(long& raw, unsigned long timeoutMs = WEIGHT_READ_TIMEOUT_MS);
 float readWeightKg(byte samples = WEIGHT_SAMPLES);  // returns weight in kg, or -999 on error
 bool tareWeight(byte samples = WEIGHT_SAMPLES);     // tare / zero the scale
 void measureWeight();           // WEIGHT command handler (JSON output)
+void tareScale();               // TARE command handler (JSON output, saves offset)
 
 #endif // VISTRA_WEIGHT_H
