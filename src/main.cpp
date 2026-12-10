@@ -31,6 +31,7 @@
 #include "sensors.h"
 #include "calibration.h"
 #include "serial.h"
+#include "json.h"
 
 // ============================================================
 // SETUP / LOOP
@@ -40,7 +41,12 @@ void setup() {
   Serial.begin(BAUD_RATE);
   delay(1000);
 
-  Serial.println(F("{\"type\":\"boot\",\"system\":\"VISTRA SENSOR SYSTEM V7\"}"));
+  {
+    JsonWriter json;
+    json.begin(F("boot"));
+    json.field(F("system"), F("VISTRA SENSOR SYSTEM V7"));
+    json.end();
+  }
 
   Wire.begin();
   Wire.setClock(I2C_CLOCK_HZ); // 100 kHz for shared I2C bus

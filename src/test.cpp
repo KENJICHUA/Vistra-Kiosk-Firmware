@@ -7,52 +7,49 @@
 // ---- JSON printing helpers ----
 
 void printTestResult(const char* sensor, const TestResult& r) {
-  Serial.print(F("{\"type\":\"test\",\"sensor\":\""));
-  Serial.print(sensor);
-  Serial.print(F("\",\"status\":\""));
-
+  const __FlashStringHelper* status = F("skip");
   switch (r.status) {
-    case TEST_PASS:  Serial.print(F("pass")); break;
-    case TEST_FAIL:  Serial.print(F("fail")); break;
-    case TEST_SKIP:  Serial.print(F("skip")); break;
+    case TEST_PASS: status = F("pass"); break;
+    case TEST_FAIL: status = F("fail"); break;
+    case TEST_SKIP: break;
   }
 
-  Serial.print(F("\",\"value\":"));
+  JsonWriter json;
+  json.begin(F("test"));
+  json.field(F("sensor"), sensor);
+  json.field(F("status"), status);
 
   if (r.status == TEST_SKIP && r.value == -1.0f) {
-    Serial.print(F("-1"));
+    json.field(F("value"), -1);
   } else if (r.status == TEST_FAIL && r.value == -999.0f) {
-    Serial.print(F("-999"));
+    json.field(F("value"), -999);
   } else {
-    Serial.print(r.value, 2);
+    json.field(F("value"), r.value, 2);
   }
 
-  Serial.print(F(",\"message\":\""));
-  Serial.print(r.message);
-  Serial.println(F("\"}"));
+  json.field(F("message"), r.message);
+  json.end();
 }
 
 void printTestSummary(uint8_t passed, uint8_t failed, uint8_t skipped) {
-  Serial.print(F("{\"type\":\"test\",\"sensor\":\"all\",\"status\":\""));
-
+  const __FlashStringHelper* status = F("pass");
   if (failed > 0) {
-    Serial.print(F("fail"));
+    status = F("fail");
   } else if (skipped > 0) {
-    Serial.print(F("partial"));
-  } else {
-    Serial.print(F("pass"));
+    status = F("partial");
   }
 
-  Serial.print(F("\",\"value\":"));
-  Serial.print((int)passed);
-  Serial.print(F(",\"message\":\""));
-  Serial.print((int)passed);
-  Serial.print(F(" passed, "));
-  Serial.print((int)failed);
-  Serial.print(F(" failed, "));
-  Serial.print((int)skipped);
-  Serial.print(F(" skipped"));
-  Serial.println(F("\"}"));
+  static char msgBuf[40];
+  snprintf(msgBuf, sizeof(msgBuf), "%u passed, %u failed, %u skipped",
+           (unsigned)passed, (unsigned)failed, (unsigned)skipped);
+
+  JsonWriter json;
+  json.begin(F("test"));
+  json.field(F("sensor"), F("all"));
+  json.field(F("status"), status);
+  json.field(F("value"), (int)passed);
+  json.field(F("message"), msgBuf);
+  json.end();
 }
 
 // ---- JSON printing helpers ----
@@ -238,8 +235,12 @@ void handleTestCommand(const char* rest) {
   } else if (strcmp(sub, "CAL") == 0) {
     printTestResult("cal", testCal());
   } else {
-    Serial.print(F("{\"type\":\"test\",\"status\":\"error\",\"message\":\"unknown subcommand: '"));
-    Serial.print(sub);
-    Serial.println(F("'}"));
+    static char msgBuf[40];
+    snprintf(msgBuf, sizeof(msgBuf), "unknown subcommand: '%s'", sub);
+    JsonWriter json;
+    json.begin(F("test"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), msgBuf);
+    json.end();
   }
 }

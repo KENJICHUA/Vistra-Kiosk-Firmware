@@ -129,9 +129,11 @@ void measureHeart() {
 
   // Minimum valid windows
   if (validWindows < MIN_VALID_HEART_WINDOWS) {
-    Serial.print(F("{\"type\":\"heart\",\"status\":\"insufficient_signal\",\"valid_windows\":"));
-    Serial.print(validWindows);
-    Serial.println(F("}"));
+    JsonWriter json;
+    json.begin(F("heart"));
+    json.field(F("status"), F("insufficient_signal"));
+    json.field(F("valid_windows"), validWindows);
+    json.end();
     return;
   }
 
@@ -156,11 +158,12 @@ void measureHeart() {
 
   // Require >= 3 after filtering
   if (filteredCount < MIN_VALID_HEART_WINDOWS) {
-    Serial.print(F("{\"type\":\"heart\",\"status\":\"unstable\",\"valid_windows\":"));
-    Serial.print(validWindows);
-    Serial.print(F(",\"filtered_windows\":"));
-    Serial.print(filteredCount);
-    Serial.println(F("}"));
+    JsonWriter json;
+    json.begin(F("heart"));
+    json.field(F("status"), F("unstable"));
+    json.field(F("valid_windows"), validWindows);
+    json.field(F("filtered_windows"), filteredCount);
+    json.end();
     return;
   }
 
@@ -178,15 +181,14 @@ void measureHeart() {
 
   // Final stability
   if (bpmSpread > HEART_MAX_SPREAD_BPM || spo2Spread > SPO2_MAX_SPREAD) {
-    Serial.print(F("{\"type\":\"heart\",\"status\":\"unstable\",\"valid_windows\":"));
-    Serial.print(validWindows);
-    Serial.print(F(",\"filtered_windows\":"));
-    Serial.print(filteredCount);
-    Serial.print(F(",\"bpm_spread\":"));
-    Serial.print(bpmSpread);
-    Serial.print(F(",\"spo2_spread\":"));
-    Serial.print(spo2Spread);
-    Serial.println(F("}"));
+    JsonWriter json;
+    json.begin(F("heart"));
+    json.field(F("status"), F("unstable"));
+    json.field(F("valid_windows"), validWindows);
+    json.field(F("filtered_windows"), filteredCount);
+    json.field(F("bpm_spread"), bpmSpread);
+    json.field(F("spo2_spread"), spo2Spread);
+    json.end();
     return;
   }
 
@@ -230,23 +232,17 @@ void measureHeart() {
   }
 
   // Heart success JSON
-  Serial.print(F("{\"type\":\"heart\",\"status\":\"success\",\"bpm\":"));
-  Serial.print(finalBPM);
-  Serial.print(F(",\"spo2\":"));
-  Serial.print(finalSPO2);
-  Serial.print(F(",\"valid_windows\":"));
-  Serial.print(validWindows);
-  Serial.print(F(",\"accepted_windows\":"));
-  Serial.print(filteredCount);
-  Serial.print(F(",\"bpm_spread\":"));
-  Serial.print(bpmSpread);
-  Serial.print(F(",\"spo2_spread\":"));
-  Serial.print(spo2Spread);
-  Serial.print(F(",\"stability\":\""));
-  Serial.print(stability);
-  Serial.print(F("\",\"bpm_range\":\""));
-  Serial.print(bpmRange);
-  Serial.print(F("\",\"spo2_range\":\""));
-  Serial.print(spo2Range);
-  Serial.println(F("\"}"));
+  JsonWriter json;
+  json.begin(F("heart"));
+  json.field(F("status"), F("success"));
+  json.field(F("bpm"), finalBPM);
+  json.field(F("spo2"), finalSPO2);
+  json.field(F("valid_windows"), validWindows);
+  json.field(F("accepted_windows"), filteredCount);
+  json.field(F("bpm_spread"), bpmSpread);
+  json.field(F("spo2_spread"), spo2Spread);
+  json.field(F("stability"), stability);
+  json.field(F("bpm_range"), bpmRange);
+  json.field(F("spo2_range"), spo2Range);
+  json.end();
 }

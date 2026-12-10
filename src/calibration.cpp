@@ -73,22 +73,15 @@ void calibrationReset() {
 }
 
 void calibrationPrint() {
-  Serial.print(F("{\"type\":\"calibration\","));
-  Serial.print(F("\"sensor_to_floor_cm\":"));
-  Serial.print(g_sensorToFloorCm, 2);
-  Serial.print(F(",\"temp_cal_scale\":"));
-  Serial.print(g_tempCalScale, 3);
-  Serial.print(F(",\"temp_cal_offset\":"));
-  Serial.print(g_tempCalOffset, 2);
-  Serial.print(F(",\"weight_scale_factor\":"));
-  Serial.print(g_weightScaleFactor, 4);
-  Serial.print(F(",\"weight_offset\":"));
-  Serial.print(g_weightOffset, 2);
-  Serial.print(F(",\"heart_cal_scale\":"));
-  Serial.print(g_heartCalScale, 3);
-  Serial.print(F(",\"heart_cal_offset\":"));
-  Serial.print(g_heartCalOffset, 2);
-  Serial.print(F(",\"eeprom_valid\":"));
-  Serial.print(calibrationIsValid() ? F("true") : F("false"));
-  Serial.println(F("}"));
+  JsonWriter json;
+  json.begin(F("calibration"));
+  json.field(F("sensor_to_floor_cm"), g_sensorToFloorCm, 2);
+  json.field(F("temp_cal_scale"), g_tempCalScale, 3);
+  json.field(F("temp_cal_offset"), g_tempCalOffset, 2);
+  json.field(F("weight_scale_factor"), g_weightScaleFactor, 4);
+  json.field(F("weight_offset"), g_weightOffset, 2);
+  json.field(F("heart_cal_scale"), g_heartCalScale, 3);
+  json.field(F("heart_cal_offset"), g_heartCalOffset, 2);
+  json.field(F("eeprom_valid"), calibrationIsValid());
+  json.end();
 }

@@ -132,11 +132,11 @@ void measureWeight() {
     return;
   }
 
-  Serial.print(F("{\"type\":\"weight\",\"status\":\"success\",\"weight_kg\":"));
-  Serial.print(weight, 2);
-  Serial.print(F(",\"raw\":"));
-  Serial.print(raw);
-  Serial.print(F(",\"samples\":"));
-  Serial.print(WEIGHT_SAMPLES);
-  Serial.println(F("}"));
+  JsonWriter json;
+  json.begin(F("weight"));
+  json.field(F("status"), F("success"));
+  json.field(F("weight_kg"), weight, 2);
+  json.field(F("raw"), raw);
+  json.field(F("samples"), WEIGHT_SAMPLES);
+  json.end();
 }

@@ -88,9 +88,11 @@ void measureTemperature() {
 
   // Temperature stability check
   if (spread > TEMP_MAX_SPREAD_C) {
-    Serial.print(F("{\"type\":\"temperature\",\"status\":\"unstable\",\"spread\":"));
-    Serial.print(spread, 2);
-    Serial.println(F("}"));
+    JsonWriter json;
+    json.begin(F("temperature"));
+    json.field(F("status"), F("unstable"));
+    json.field(F("spread"), spread, 2);
+    json.end();
     return;
   }
 
@@ -108,17 +110,15 @@ void measureTemperature() {
   }
 
   // Temperature success
-  Serial.print(F("{\"type\":\"temperature\",\"status\":\"success\",\"measurement\":\"hand_skin\",\"ambient\":"));
-  Serial.print(medianAmbient, 2);
-  Serial.print(F(",\"raw_temperature\":"));
-  Serial.print(rawTemperature, 2);
-  Serial.print(F(",\"temperature\":"));
-  Serial.print(calibratedTemperature, 2);
-  Serial.print(F(",\"samples\":"));
-  Serial.print(TEMP_SAMPLES);
-  Serial.print(F(",\"spread\":"));
-  Serial.print(spread, 2);
-  Serial.print(F(",\"stability\":\""));
-  Serial.print(stability);
-  Serial.println(F("\"}"));
+  JsonWriter json;
+  json.begin(F("temperature"));
+  json.field(F("status"), F("success"));
+  json.field(F("measurement"), F("hand_skin"));
+  json.field(F("ambient"), medianAmbient, 2);
+  json.field(F("raw_temperature"), rawTemperature, 2);
+  json.field(F("temperature"), calibratedTemperature, 2);
+  json.field(F("samples"), TEMP_SAMPLES);
+  json.field(F("spread"), spread, 2);
+  json.field(F("stability"), stability);
+  json.end();
 }

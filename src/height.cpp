@@ -72,17 +72,20 @@ void measureHeight() {
     // Height stability
     if (spread > HEIGHT_MAX_SPREAD_CM) {
       if (attempt < HEIGHT_MAX_ATTEMPTS) {
-        Serial.print(F("{\"type\":\"height\",\"status\":\"retrying\",\"attempt\":"));
-        Serial.print(attempt);
-        Serial.print(F(",\"spread_cm\":"));
-        Serial.print(spread, 1);
-        Serial.println(F("}"));
+        JsonWriter json;
+        json.begin(F("height"));
+        json.field(F("status"), F("retrying"));
+        json.field(F("attempt"), attempt);
+        json.field(F("spread_cm"), spread, 1);
+        json.end();
         delay(500);
         continue;
       }
-      Serial.print(F("{\"type\":\"height\",\"status\":\"unstable\",\"spread_cm\":"));
-      Serial.print(spread, 1);
-      Serial.println(F("}"));
+      JsonWriter json;
+      json.begin(F("height"));
+      json.field(F("status"), F("unstable"));
+      json.field(F("spread_cm"), spread, 1);
+      json.end();
       return;
     }
 
@@ -97,17 +100,15 @@ void measureHeight() {
     }
 
     // Height success
-    Serial.print(F("{\"type\":\"height\",\"status\":\"success\",\"distance_cm\":"));
-    Serial.print(medianDistance, 1);
-    Serial.print(F(",\"height_cm\":"));
-    Serial.print(height, 1);
-    Serial.print(F(",\"samples\":"));
-    Serial.print(HEIGHT_SAMPLES);
-    Serial.print(F(",\"spread_cm\":"));
-    Serial.print(spread, 1);
-    Serial.print(F(",\"stability\":\""));
-    Serial.print(stability);
-    Serial.println(F("\"}"));
+    JsonWriter json;
+    json.begin(F("height"));
+    json.field(F("status"), F("success"));
+    json.field(F("distance_cm"), medianDistance, 1);
+    json.field(F("height_cm"), height, 1);
+    json.field(F("samples"), HEIGHT_SAMPLES);
+    json.field(F("spread_cm"), spread, 1);
+    json.field(F("stability"), stability);
+    json.end();
     return;
   }
 }

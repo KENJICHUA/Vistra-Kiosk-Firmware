@@ -1,6 +1,8 @@
 #include "commands.h"
 #include "json.h"
 
+#include <stdio.h>
+
 // ---- Internal: CAL subcommand handlers ----
 static void calShow() {
   calibrationPrint();
@@ -334,9 +336,13 @@ static void handleCalCommand(const char* rest) {
       json.end();
     }
   } else {
-    Serial.print(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"unknown subcommand: '"));
-    Serial.print(sub);
-    Serial.println(F("'}"));
+    static char msgBuf[40];
+    snprintf(msgBuf, sizeof(msgBuf), "unknown subcommand: '%s'", sub);
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), msgBuf);
+    json.end();
   }
 }
 
