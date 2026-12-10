@@ -1,5 +1,6 @@
 #include "heart.h"
 #include "calibration.h"
+#include "json.h"
 
 // ---- Module-internal sample buffers (800 bytes static RAM) ----
 static uint32_t g_irBuffer[HEART_BUFFER_SIZE];
@@ -26,11 +27,11 @@ static bool getHeartSample(uint32_t& red, uint32_t& ir, unsigned long timeoutMs 
 // ---- HEART command ----
 void measureHeart() {
   if (!g_heartReady) {
-    Serial.println(F("{\"type\":\"heart\",\"status\":\"sensor_error\"}"));
+    printJsonStatus(F("heart"), F("sensor_error"));
     return;
   }
 
-  Serial.println(F("{\"type\":\"heart\",\"status\":\"waiting_for_finger\"}"));
+  printJsonStatus(F("heart"), F("waiting_for_finger"));
 
   // Wait for finger
   unsigned long fingerWait = millis();
@@ -41,19 +42,19 @@ void measureHeart() {
       break;
     }
     if (millis() - fingerWait > 15000) {
-      Serial.println(F("{\"type\":\"heart\",\"status\":\"no_finger\"}"));
+      printJsonStatus(F("heart"), F("no_finger"));
       return;
     }
   }
 
   // Stabilize finger
-  Serial.println(F("{\"type\":\"heart\",\"status\":\"stabilizing\"}"));
+  printJsonStatus(F("heart"), F("stabilizing"));
   unsigned long stabilizeTimer = millis();
   while (millis() - stabilizeTimer < 2000) {
     uint32_t red;
     uint32_t ir;
     if (getHeartSample(red, ir, 250) && ir < FINGER_REMOVED_THRESHOLD) {
-      Serial.println(F("{\"type\":\"heart\",\"status\":\"finger_removed\"}"));
+      printJsonStatus(F("heart"), F("finger_removed"));
       return;
     }
   }
@@ -61,18 +62,18 @@ void measureHeart() {
   max30102.clearFIFO();
   delay(100);
 
-  Serial.println(F("{\"type\":\"heart\",\"status\":\"measuring\"}"));
+  printJsonStatus(F("heart"), F("measuring"));
 
   // Initial 100 samples
   for (int i = 0; i < HEART_BUFFER_SIZE; i++) {
     uint32_t red;
     uint32_t ir;
     if (!getHeartSample(red, ir)) {
-      Serial.println(F("{\"type\":\"heart\",\"status\":\"read_error\"}"));
+      printJsonStatus(F("heart"), F("read_error"));
       return;
     }
     if (ir < FINGER_REMOVED_THRESHOLD) {
-      Serial.println(F("{\"type\":\"heart\",\"status\":\"finger_removed\"}"));
+      printJsonStatus(F("heart"), F("finger_removed"));
       return;
     }
     g_redBuffer[i] = red;
@@ -113,11 +114,11 @@ void measureHeart() {
         uint32_t red;
         uint32_t ir;
         if (!getHeartSample(red, ir)) {
-          Serial.println(F("{\"type\":\"heart\",\"status\":\"read_error\"}"));
+          printJsonStatus(F("heart"), F("read_error"));
           return;
         }
         if (ir < FINGER_REMOVED_THRESHOLD) {
-          Serial.println(F("{\"type\":\"heart\",\"status\":\"finger_removed\"}"));
+          printJsonStatus(F("heart"), F("finger_removed"));
           return;
         }
         g_redBuffer[i] = red;

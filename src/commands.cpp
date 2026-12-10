@@ -1,4 +1,5 @@
 #include "commands.h"
+#include "json.h"
 
 // ---- Internal: CAL subcommand handlers ----
 static void calShow() {
@@ -7,123 +8,197 @@ static void calShow() {
 
 static void calSetHeight(const char* valueStr) {
   if (!valueStr || *valueStr == '\0') {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"missing value\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("missing value"));
+    json.end();
     return;
   }
   float val = atof(valueStr);
   if (val < 0.0f || val > 500.0f) {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"value out of range\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("value out of range"));
+    json.end();
     return;
   }
   g_sensorToFloorCm = val;
-  Serial.print(F("{\"type\":\"calibration\",\"status\":\"set\",\"sensor_to_floor_cm\":"));
-  Serial.print(g_sensorToFloorCm, 2);
-  Serial.println(F("}"));
+  JsonWriter json;
+  json.begin(F("calibration"));
+  json.field(F("status"), F("set"));
+  json.field(F("sensor_to_floor_cm"), g_sensorToFloorCm, 2);
+  json.end();
 }
 
 static void calSetTempScale(const char* valueStr) {
   if (!valueStr || *valueStr == '\0') {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"missing value\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("missing value"));
+    json.end();
     return;
   }
   float val = atof(valueStr);
   if (val < 0.1f || val > 10.0f) {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"value out of range\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("value out of range"));
+    json.end();
     return;
   }
   g_tempCalScale = val;
-  Serial.print(F("{\"type\":\"calibration\",\"status\":\"set\",\"temp_cal_scale\":"));
-  Serial.print(g_tempCalScale, 3);
-  Serial.println(F("}"));
+  JsonWriter json;
+  json.begin(F("calibration"));
+  json.field(F("status"), F("set"));
+  json.field(F("temp_cal_scale"), g_tempCalScale, 3);
+  json.end();
 }
 
 static void calSetTempOffset(const char* valueStr) {
   if (!valueStr || *valueStr == '\0') {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"missing value\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("missing value"));
+    json.end();
     return;
   }
   float val = atof(valueStr);
   if (val < -50.0f || val > 50.0f) {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"value out of range\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("value out of range"));
+    json.end();
     return;
   }
   g_tempCalOffset = val;
-  Serial.print(F("{\"type\":\"calibration\",\"status\":\"set\",\"temp_cal_offset\":"));
-  Serial.print(g_tempCalOffset, 2);
-  Serial.println(F("}"));
+  JsonWriter json;
+  json.begin(F("calibration"));
+  json.field(F("status"), F("set"));
+  json.field(F("temp_cal_offset"), g_tempCalOffset, 2);
+  json.end();
 }
 
 static void calSetWeightScale(const char* valueStr) {
   if (!valueStr || *valueStr == '\0') {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"missing value\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("missing value"));
+    json.end();
     return;
   }
   float val = atof(valueStr);
   if (val <= 0.0f || val > 100000.0f) {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"value out of range\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("value out of range"));
+    json.end();
     return;
   }
   g_weightScaleFactor = val;
   weightSensor.set_scale(g_weightScaleFactor);
-  Serial.print(F("{\"type\":\"calibration\",\"status\":\"set\",\"weight_scale_factor\":"));
-  Serial.print(g_weightScaleFactor, 4);
-  Serial.println(F("}"));
+  JsonWriter json;
+  json.begin(F("calibration"));
+  json.field(F("status"), F("set"));
+  json.field(F("weight_scale_factor"), g_weightScaleFactor, 4);
+  json.end();
 }
 
 static void calSetWeightOffset(const char* valueStr) {
   if (!valueStr || *valueStr == '\0') {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"missing value\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("missing value"));
+    json.end();
     return;
   }
   float val = atof(valueStr);
   if (val < -1000000.0f || val > 1000000.0f) {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"value out of range\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("value out of range"));
+    json.end();
     return;
   }
   g_weightOffset = val;
   weightSensor.set_offset(static_cast<long>(g_weightOffset));
-  Serial.print(F("{\"type\":\"calibration\",\"status\":\"set\",\"weight_offset\":"));
-  Serial.print(g_weightOffset, 2);
-  Serial.println(F("}"));
+  JsonWriter json;
+  json.begin(F("calibration"));
+  json.field(F("status"), F("set"));
+  json.field(F("weight_offset"), g_weightOffset, 2);
+  json.end();
 }
 
 static void calSetHeartScale(const char* valueStr) {
   if (!valueStr || *valueStr == '\0') {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"missing value\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("missing value"));
+    json.end();
     return;
   }
   float val = atof(valueStr);
   if (val < 0.1f || val > 10.0f) {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"value out of range\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("value out of range"));
+    json.end();
     return;
   }
   g_heartCalScale = val;
-  Serial.print(F("{\"type\":\"calibration\",\"status\":\"set\",\"heart_cal_scale\":"));
-  Serial.print(g_heartCalScale, 3);
-  Serial.println(F("}"));
+  JsonWriter json;
+  json.begin(F("calibration"));
+  json.field(F("status"), F("set"));
+  json.field(F("heart_cal_scale"), g_heartCalScale, 3);
+  json.end();
 }
 
 static void calSetHeartOffset(const char* valueStr) {
   if (!valueStr || *valueStr == '\0') {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"missing value\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("missing value"));
+    json.end();
     return;
   }
   float val = atof(valueStr);
   if (val < -50.0f || val > 50.0f) {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"value out of range\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("value out of range"));
+    json.end();
     return;
   }
   g_heartCalOffset = val;
-  Serial.print(F("{\"type\":\"calibration\",\"status\":\"set\",\"heart_cal_offset\":"));
-  Serial.print(g_heartCalOffset, 1);
-  Serial.println(F("}"));
+  JsonWriter json;
+  json.begin(F("calibration"));
+  json.field(F("status"), F("set"));
+  json.field(F("heart_cal_offset"), g_heartCalOffset, 1);
+  json.end();
 }
 
 static void calSave() {
   if (calibrationSave()) {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"saved\"}"));
+    printJsonStatus(F("calibration"), F("saved"));
   } else {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"save failed\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("save failed"));
+    json.end();
   }
 }
 
@@ -133,14 +208,18 @@ static void calLoad() {
 
 static void calReset() {
   calibrationReset();
-  Serial.println(F("{\"type\":\"calibration\",\"status\":\"reset\"}"));
+  printJsonStatus(F("calibration"), F("reset"));
 }
 
 // ---- Internal: parse CAL subcommand ----
 // `rest` points to everything after "CAL " (already uppercased by serial layer)
 static void handleCalCommand(const char* rest) {
   if (!rest || *rest == '\0') {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"missing subcommand\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("missing subcommand"));
+    json.end();
     return;
   }
 
@@ -199,7 +278,11 @@ static void handleCalCommand(const char* rest) {
       } else if (strcmp(kind, "OFFSET") == 0) {
         calSetTempOffset(rest);
       } else {
-        Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"unknown temp param\"}"));
+        JsonWriter json;
+        json.begin(F("calibration"));
+        json.field(F("status"), F("error"));
+        json.field(F("message"), F("unknown temp param"));
+        json.end();
       }
     } else if (strcmp(target, "WEIGHT") == 0) {
       static char kind[16];
@@ -216,7 +299,11 @@ static void handleCalCommand(const char* rest) {
       } else if (strcmp(kind, "OFFSET") == 0) {
         calSetWeightOffset(rest);
       } else {
-        Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"unknown weight param\"}"));
+        JsonWriter json;
+        json.begin(F("calibration"));
+        json.field(F("status"), F("error"));
+        json.field(F("message"), F("unknown weight param"));
+        json.end();
       }
     } else if (strcmp(target, "HEART") == 0) {
       static char kind[16];
@@ -233,10 +320,18 @@ static void handleCalCommand(const char* rest) {
       } else if (strcmp(kind, "OFFSET") == 0) {
         calSetHeartOffset(rest);
       } else {
-        Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"unknown heart param\"}"));
+        JsonWriter json;
+        json.begin(F("calibration"));
+        json.field(F("status"), F("error"));
+        json.field(F("message"), F("unknown heart param"));
+        json.end();
       }
     } else {
-      Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"unknown set target\"}"));
+      JsonWriter json;
+      json.begin(F("calibration"));
+      json.field(F("status"), F("error"));
+      json.field(F("message"), F("unknown set target"));
+      json.end();
     }
   } else {
     Serial.print(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"unknown subcommand: '"));
@@ -258,19 +353,32 @@ void dispatchCommand(const char* cmd) {
   } else if (strcmp(cmd, "WEIGHT") == 0) {
     measureWeight();
   } else if (strcmp(cmd, "TEST") == 0) {
-    Serial.println(F("{\"type\":\"test\",\"status\":\"error\",\"message\":\"missing subcommand\"}"));
+    JsonWriter json;
+    json.begin(F("test"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("missing subcommand"));
+    json.end();
   } else if (strncmp(cmd, "TEST ", 5) == 0) {
     handleTestCommand(cmd + 5);
   } else if (strcmp(cmd, "CAL") == 0) {
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"error\",\"message\":\"missing subcommand\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("missing subcommand"));
+    json.end();
   } else if (strncmp(cmd, "CAL ", 4) == 0) {
     handleCalCommand(cmd + 4);
   } else if (strcmp(cmd, "RESCAN") == 0) {
     bool changed = rescanSensors();
-    Serial.print(F("{\"type\":\"rescan\",\"status\":\"success\",\"changed\":"));
-    Serial.print(changed ? F("true") : F("false"));
-    Serial.println(F("}"));
+    JsonWriter json;
+    json.begin(F("rescan"));
+    json.field(F("status"), F("success"));
+    json.field(F("changed"), changed);
+    json.end();
   } else {
-    Serial.println(F("{\"type\":\"error\",\"status\":\"unknown_command\"}"));
+    JsonWriter json;
+    json.begin(F("error"));
+    json.field(F("status"), F("unknown_command"));
+    json.end();
   }
 }

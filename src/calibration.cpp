@@ -1,4 +1,5 @@
 #include "calibration.h"
+#include "json.h"
 
 // ---- Runtime calibration values (actual storage) ----
 float g_sensorToFloorCm  = DEFAULT_SENSOR_TO_FLOOR_CM;
@@ -32,10 +33,16 @@ void calibrationInit() {
     g_weightOffset     = rec.weightOffset;
     g_heartCalScale     = rec.heartCalScale;
     g_heartCalOffset    = rec.heartCalOffset;
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"loaded\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("loaded"));
+    json.end();
   } else {
     calibrationReset();
-    Serial.println(F("{\"type\":\"calibration\",\"status\":\"defaults\"}"));
+    JsonWriter json;
+    json.begin(F("calibration"));
+    json.field(F("status"), F("defaults"));
+    json.end();
   }
 }
 

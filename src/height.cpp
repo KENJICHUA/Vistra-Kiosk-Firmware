@@ -1,4 +1,5 @@
 #include "height.h"
+#include "json.h"
 
 // ---- Internal: person-under-sensor detection ----
 bool personUnderHeightSensor() {
@@ -14,22 +15,22 @@ bool personUnderHeightSensor() {
 // ---- HEIGHT command ----
 void measureHeight() {
   if (!g_tofReady) {
-    Serial.println(F("{\"type\":\"height\",\"status\":\"sensor_error\"}"));
+    printJsonStatus(F("height"), F("sensor_error"));
     return;
   }
 
-  Serial.println(F("{\"type\":\"height\",\"status\":\"waiting_for_person\"}"));
+  printJsonStatus(F("height"), F("waiting_for_person"));
 
   unsigned long startWait = millis();
   while (!personUnderHeightSensor()) {
     if (millis() - startWait > HEIGHT_WAIT_TIMEOUT) {
-      Serial.println(F("{\"type\":\"height\",\"status\":\"no_person\"}"));
+      printJsonStatus(F("height"), F("no_person"));
       return;
     }
     delay(100);
   }
 
-  Serial.println(F("{\"type\":\"height\",\"status\":\"measuring\"}"));
+  printJsonStatus(F("height"), F("measuring"));
 
   for (byte attempt = 1; attempt <= HEIGHT_MAX_ATTEMPTS; attempt++) {
     float samples[HEIGHT_SAMPLES];
@@ -46,7 +47,7 @@ void measureHeight() {
     }
 
     if (failed) {
-      Serial.println(F("{\"type\":\"height\",\"status\":\"read_error\"}"));
+      printJsonStatus(F("height"), F("read_error"));
       return;
     }
 
@@ -64,7 +65,7 @@ void measureHeight() {
 
     // Height range check
     if (height < MIN_PERSON_HEIGHT_CM || height > MAX_PERSON_HEIGHT_CM) {
-      Serial.println(F("{\"type\":\"height\",\"status\":\"invalid_position\"}"));
+      printJsonStatus(F("height"), F("invalid_position"));
       return;
     }
 

@@ -1,4 +1,5 @@
 #include "serial.h"
+#include "json.h"
 
 // ---- Shared command buffer (actual storage) ----
 char g_cmdBuf[kCmdBufferSize + 1];
@@ -58,7 +59,10 @@ void processSerial() {
       // Buffer full: drop the line and report once, in JSON
       g_lineOverflow = true;
       g_cmdLen = 0;
-      Serial.println(F("{\"type\":\"error\",\"status\":\"command_too_long\"}"));
+      JsonWriter json;
+      json.begin(F("error"));
+      json.field(F("status"), F("command_too_long"));
+      json.end();
     }
   }
 }

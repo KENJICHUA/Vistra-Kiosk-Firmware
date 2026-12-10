@@ -1,4 +1,5 @@
 #include "weight.h"
+#include "json.h"
 
 // ---- Shared weight sensor object (actual storage) ----
 HX711 weightSensor;
@@ -55,12 +56,20 @@ bool initWeightSensor() {
   long raw = 0;
   if (!readRawWeight(raw, WEIGHT_READ_TIMEOUT_MS)) {
     g_weightReady = false;
-    Serial.println(F("{\"type\":\"init\",\"sensor\":\"weight\",\"status\":\"not_found\"}"));
+    JsonWriter json;
+    json.begin(F("init"));
+    json.field(F("sensor"), F("weight"));
+    json.field(F("status"), F("not_found"));
+    json.end();
     return false;
   }
 
   g_weightReady = true;
-  Serial.println(F("{\"type\":\"init\",\"sensor\":\"weight\",\"status\":\"ready\"}"));
+  JsonWriter json;
+  json.begin(F("init"));
+  json.field(F("sensor"), F("weight"));
+  json.field(F("status"), F("ready"));
+  json.end();
   return true;
 }
 
@@ -107,19 +116,19 @@ bool tareWeight(byte samples) {
 // ---- WEIGHT command ----
 void measureWeight() {
   if (!g_weightReady) {
-    Serial.println(F("{\"type\":\"weight\",\"status\":\"sensor_error\"}"));
+    printJsonStatus(F("weight"), F("sensor_error"));
     return;
   }
 
   long raw = 0;
   if (!readRawWeight(raw, WEIGHT_READ_TIMEOUT_MS)) {
-    Serial.println(F("{\"type\":\"weight\",\"status\":\"read_error\"}"));
+    printJsonStatus(F("weight"), F("read_error"));
     return;
   }
 
   float weight = readWeightKg(WEIGHT_SAMPLES);
   if (weight == -999.0f) {
-    Serial.println(F("{\"type\":\"weight\",\"status\":\"read_error\"}"));
+    printJsonStatus(F("weight"), F("read_error"));
     return;
   }
 

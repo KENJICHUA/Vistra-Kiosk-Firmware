@@ -1,4 +1,5 @@
 #include "temperature.h"
+#include "json.h"
 
 // ---- Internal: hand detection ----
 bool detectHand(float& ambient, float& objectTemp) {
@@ -18,11 +19,11 @@ bool detectHand(float& ambient, float& objectTemp) {
 // ---- TEMPERATURE command ----
 void measureTemperature() {
   if (!g_mlxReady) {
-    Serial.println(F("{\"type\":\"temperature\",\"status\":\"sensor_error\"}"));
+    printJsonStatus(F("temperature"), F("sensor_error"));
     return;
   }
 
-  Serial.println(F("{\"type\":\"temperature\",\"status\":\"waiting_for_hand\"}"));
+  printJsonStatus(F("temperature"), F("waiting_for_hand"));
 
   unsigned long waitStart = millis();
   float ambient = 0.0f;
@@ -31,26 +32,26 @@ void measureTemperature() {
   // Wait for hand
   while (!detectHand(ambient, handTemperature)) {
     if (millis() - waitStart > HAND_WAIT_TIMEOUT) {
-      Serial.println(F("{\"type\":\"temperature\",\"status\":\"no_hand\"}"));
+      printJsonStatus(F("temperature"), F("no_hand"));
       return;
     }
     delay(100);
   }
 
   // Hand stabilization
-  Serial.println(F("{\"type\":\"temperature\",\"status\":\"stabilizing\"}"));
+  printJsonStatus(F("temperature"), F("stabilizing"));
   unsigned long stabilizeStart = millis();
   while (millis() - stabilizeStart < HAND_STABILIZE_MS) {
     float currentAmbient;
     float currentObject;
     if (!detectHand(currentAmbient, currentObject)) {
-      Serial.println(F("{\"type\":\"temperature\",\"status\":\"hand_removed\"}"));
+      printJsonStatus(F("temperature"), F("hand_removed"));
       return;
     }
     delay(100);
   }
 
-  Serial.println(F("{\"type\":\"temperature\",\"status\":\"measuring\"}"));
+  printJsonStatus(F("temperature"), F("measuring"));
 
   // Collect temperature samples
   float temperatureSamples[TEMP_SAMPLES];
@@ -60,12 +61,12 @@ void measureTemperature() {
     float currentAmbient = readMLXTemperature(MLX_AMBIENT_REG);
     float currentObject = readMLXTemperature(MLX_OBJECT_REG);
     if (currentAmbient == -999.0f || currentObject == -999.0f) {
-      Serial.println(F("{\"type\":\"temperature\",\"status\":\"read_error\"}"));
+      printJsonStatus(F("temperature"), F("read_error"));
       return;
     }
     float difference = currentObject - currentAmbient;
     if (difference < HAND_MIN_DELTA_C || difference > HAND_MAX_DELTA_C) {
-      Serial.println(F("{\"type\":\"temperature\",\"status\":\"hand_removed\"}"));
+      printJsonStatus(F("temperature"), F("hand_removed"));
       return;
     }
     ambientSamples[i] = currentAmbient;

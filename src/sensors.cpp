@@ -1,5 +1,6 @@
 #include "sensors.h"
 #include "weight.h"
+#include "json.h"
 
 // ---- Shared sensor objects (actual storage) ----
 Adafruit_VL53L1X vl53l1x;
@@ -12,21 +13,16 @@ bool g_mlxReady  = false;
 
 // ---- JSON status line (shared by STATUS and the periodic refresh) ----
 void printSensorStatus(const char* status) {
-  Serial.print(F("{\"type\":\"status\","));
+  JsonWriter json;
+  json.begin(F("status"));
   if (status != nullptr) {
-    Serial.print(F("\"status\":\""));
-    Serial.print(status);
-    Serial.print(F("\","));
+    json.field(F("status"), status);
   }
-  Serial.print(F("\"tof\":"));
-  Serial.print(g_tofReady ? F("true") : F("false"));
-  Serial.print(F(",\"heart\":"));
-  Serial.print(g_heartReady ? F("true") : F("false"));
-  Serial.print(F(",\"temperature\":"));
-  Serial.print(g_mlxReady ? F("true") : F("false"));
-  Serial.print(F(",\"weight\":"));
-  Serial.print(g_weightReady ? F("true") : F("false"));
-  Serial.println(F("}"));
+  json.field(F("tof"), g_tofReady);
+  json.field(F("heart"), g_heartReady);
+  json.field(F("temperature"), g_mlxReady);
+  json.field(F("weight"), g_weightReady);
+  json.end();
 }
 
 // ---- I2C device probe (public for rescan) ----
@@ -42,19 +38,35 @@ bool initSensors() {
     if (vl53l1x.startRanging()) {
       vl53l1x.setTimingBudget(100);
       g_tofReady = true;
-      Serial.println(F("{\"type\":\"init\",\"sensor\":\"tof\",\"status\":\"ready\"}"));
+      JsonWriter json;
+      json.begin(F("init"));
+      json.field(F("sensor"), F("tof"));
+      json.field(F("status"), F("ready"));
+      json.end();
     } else {
-      Serial.println(F("{\"type\":\"init\",\"sensor\":\"tof\",\"status\":\"ranging_failed\"}"));
+      JsonWriter json;
+      json.begin(F("init"));
+      json.field(F("sensor"), F("tof"));
+      json.field(F("status"), F("ranging_failed"));
+      json.end();
     }
   } else {
-    Serial.println(F("{\"type\":\"init\",\"sensor\":\"tof\",\"status\":\"not_found\"}"));
+    JsonWriter json;
+    json.begin(F("init"));
+    json.field(F("sensor"), F("tof"));
+    json.field(F("status"), F("not_found"));
+    json.end();
   }
 
   // MLX90614
   g_mlxReady = i2cDeviceExists(MLX90614_ADDR);
-  Serial.println(g_mlxReady
-                   ? F("{\"type\":\"init\",\"sensor\":\"temperature\",\"status\":\"ready\"}")
-                   : F("{\"type\":\"init\",\"sensor\":\"temperature\",\"status\":\"not_found\"}"));
+  {
+    JsonWriter json;
+    json.begin(F("init"));
+    json.field(F("sensor"), F("temperature"));
+    json.field(F("status"), g_mlxReady ? F("ready") : F("not_found"));
+    json.end();
+  }
 
   // MAX30102
   if (max30102.begin(Wire, I2C_SPEED_STANDARD)) {
@@ -63,9 +75,17 @@ bool initSensors() {
     max30102.setPulseAmplitudeIR(0x2A);
     max30102.setPulseAmplitudeGreen(0);
     g_heartReady = true;
-    Serial.println(F("{\"type\":\"init\",\"sensor\":\"heart\",\"status\":\"ready\"}"));
+    JsonWriter json;
+    json.begin(F("init"));
+    json.field(F("sensor"), F("heart"));
+    json.field(F("status"), F("ready"));
+    json.end();
   } else {
-    Serial.println(F("{\"type\":\"init\",\"sensor\":\"heart\",\"status\":\"not_found\"}"));
+    JsonWriter json;
+    json.begin(F("init"));
+    json.field(F("sensor"), F("heart"));
+    json.field(F("status"), F("not_found"));
+    json.end();
   }
 
   // HX711 weight sensor

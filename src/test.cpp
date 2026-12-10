@@ -2,6 +2,7 @@
 #include "sensors.h"
 #include "calibration.h"
 #include "weight.h"
+#include "json.h"
 
 // ---- JSON printing helpers ----
 
@@ -164,7 +165,11 @@ TestResult testCal() {
 
 void handleTestCommand(const char* rest) {
   if (!rest || *rest == '\0') {
-    Serial.println(F("{\"type\":\"test\",\"status\":\"error\",\"message\":\"missing subcommand\"}"));
+    JsonWriter json;
+    json.begin(F("test"));
+    json.field(F("status"), F("error"));
+    json.field(F("message"), F("missing subcommand"));
+    json.end();
     return;
   }
 
