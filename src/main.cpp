@@ -40,9 +40,7 @@ void setup() {
   Serial.begin(BAUD_RATE);
   delay(1000);
 
-  Serial.println();
-  Serial.println(F("VISTRA SENSOR SYSTEM V7"));
-  Serial.println(F("-----------------------"));
+  Serial.println(F("{\"type\":\"boot\",\"system\":\"VISTRA SENSOR SYSTEM V7\"}"));
 
   Wire.begin();
   Wire.setClock(I2C_CLOCK_HZ); // 100 kHz for shared I2C bus
@@ -51,9 +49,9 @@ void setup() {
   calibrationInit();
   initSensors();
 
-  Serial.println();
-  Serial.println(F("ARDUINO READY"));
-  Serial.println(F("Commands: STATUS HEIGHT TEMP HEART WEIGHT CAL TEST RESCAN"));
+  Serial.println(F("{\"type\":\"ready\",\"commands\":["
+                 "\"STATUS\",\"HEIGHT\",\"TEMP\",\"HEART\","
+                 "\"WEIGHT\",\"CAL\",\"TEST\",\"RESCAN\"]}"));
 }
 
 void loop() {

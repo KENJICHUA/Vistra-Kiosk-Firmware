@@ -44,8 +44,6 @@ static bool averageRawWeight(byte samples, long& average) {
 
 // ---- Weight sensor initialisation ----
 bool initWeightSensor() {
-  Serial.println(F("Initializing HX711 weight sensor..."));
-
   weightSensor.begin(HX711_DOUT_PIN, HX711_SCK_PIN);
 
   // Apply persisted calibration
@@ -56,13 +54,13 @@ bool initWeightSensor() {
   // negative at rest, so only the timeout decides.
   long raw = 0;
   if (!readRawWeight(raw, WEIGHT_READ_TIMEOUT_MS)) {
-    Serial.println(F("HX711 NOT FOUND"));
     g_weightReady = false;
+    Serial.println(F("{\"type\":\"init\",\"sensor\":\"weight\",\"status\":\"not_found\"}"));
     return false;
   }
 
   g_weightReady = true;
-  Serial.println(F("HX711 READY"));
+  Serial.println(F("{\"type\":\"init\",\"sensor\":\"weight\",\"status\":\"ready\"}"));
   return true;
 }
 

@@ -38,35 +38,34 @@ bool i2cDeviceExists(uint8_t address) {
 // ---- Sensor initialisation ----
 bool initSensors() {
   // VL53L1X
-  Serial.println(F("Initializing VL53L1X..."));
   if (vl53l1x.begin(VL53L1X_ADDR, &Wire)) {
     if (vl53l1x.startRanging()) {
       vl53l1x.setTimingBudget(100);
       g_tofReady = true;
-      Serial.println(F("VL53L1X READY"));
+      Serial.println(F("{\"type\":\"init\",\"sensor\":\"tof\",\"status\":\"ready\"}"));
     } else {
-      Serial.println(F("VL53L1X RANGING FAILED"));
+      Serial.println(F("{\"type\":\"init\",\"sensor\":\"tof\",\"status\":\"ranging_failed\"}"));
     }
   } else {
-    Serial.println(F("VL53L1X NOT FOUND"));
+    Serial.println(F("{\"type\":\"init\",\"sensor\":\"tof\",\"status\":\"not_found\"}"));
   }
 
   // MLX90614
-  Serial.println(F("Checking MLX90614..."));
   g_mlxReady = i2cDeviceExists(MLX90614_ADDR);
-  Serial.println(g_mlxReady ? F("MLX90614 READY") : F("MLX90614 NOT FOUND"));
+  Serial.println(g_mlxReady
+                   ? F("{\"type\":\"init\",\"sensor\":\"temperature\",\"status\":\"ready\"}")
+                   : F("{\"type\":\"init\",\"sensor\":\"temperature\",\"status\":\"not_found\"}"));
 
   // MAX30102
-  Serial.println(F("Initializing MAX30102..."));
   if (max30102.begin(Wire, I2C_SPEED_STANDARD)) {
     max30102.setup(0x2A, 4, 2, 100, 411, 4096);
     max30102.setPulseAmplitudeRed(0x2A);
     max30102.setPulseAmplitudeIR(0x2A);
     max30102.setPulseAmplitudeGreen(0);
     g_heartReady = true;
-    Serial.println(F("MAX30102 READY"));
+    Serial.println(F("{\"type\":\"init\",\"sensor\":\"heart\",\"status\":\"ready\"}"));
   } else {
-    Serial.println(F("MAX30102 NOT FOUND"));
+    Serial.println(F("{\"type\":\"init\",\"sensor\":\"heart\",\"status\":\"not_found\"}"));
   }
 
   // HX711 weight sensor

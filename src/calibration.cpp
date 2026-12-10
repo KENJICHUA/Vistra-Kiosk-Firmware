@@ -32,10 +32,10 @@ void calibrationInit() {
     g_weightOffset     = rec.weightOffset;
     g_heartCalScale     = rec.heartCalScale;
     g_heartCalOffset    = rec.heartCalOffset;
-    Serial.println(F("Calibration loaded from EEPROM"));
+    Serial.println(F("{\"type\":\"calibration\",\"status\":\"loaded\"}"));
   } else {
     calibrationReset();
-    Serial.println(F("Calibration: using factory defaults"));
+    Serial.println(F("{\"type\":\"calibration\",\"status\":\"defaults\"}"));
   }
 }
 
