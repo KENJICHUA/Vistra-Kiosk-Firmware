@@ -47,7 +47,8 @@ void calibrationInit() {
 }
 
 bool calibrationSave() {
-  CalibrationRecord rec;
+  // Zero-init so the padding bytes are part of the checksum in a fixed state.
+  CalibrationRecord rec = {};
   rec.magic          = kCalMagic;
   rec.version        = kCalVersion;
   rec.sensorToFloorCm = g_sensorToFloorCm;
@@ -59,7 +60,9 @@ bool calibrationSave() {
   rec.heartCalOffset  = g_heartCalOffset;
   rec.checksum        = computeChecksum(rec);
   EEPROM.put(kEepromAddr, rec);
-  return true;
+
+  // Read back: report success only when the stored record is valid.
+  return calibrationIsValid();
 }
 
 void calibrationReset() {
