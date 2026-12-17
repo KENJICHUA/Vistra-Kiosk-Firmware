@@ -25,6 +25,15 @@ void printSensorStatus(const char* status) {
   json.end();
 }
 
+// ---- JSON init line (shared by boot init and weight init) ----
+void printInit(const __FlashStringHelper* sensor, const __FlashStringHelper* status) {
+  JsonWriter json;
+  json.begin(F("init"));
+  json.field(F("sensor"), sensor);
+  json.field(F("status"), status);
+  json.end();
+}
+
 // ---- I2C device probe (public for rescan) ----
 bool i2cDeviceExists(uint8_t address) {
   Wire.beginTransmission(address);
@@ -38,35 +47,17 @@ bool initSensors() {
     if (vl53l1x.startRanging()) {
       vl53l1x.setTimingBudget(100);
       g_tofReady = true;
-      JsonWriter json;
-      json.begin(F("init"));
-      json.field(F("sensor"), F("tof"));
-      json.field(F("status"), F("ready"));
-      json.end();
+      printInit(F("tof"), F("ready"));
     } else {
-      JsonWriter json;
-      json.begin(F("init"));
-      json.field(F("sensor"), F("tof"));
-      json.field(F("status"), F("ranging_failed"));
-      json.end();
+      printInit(F("tof"), F("ranging_failed"));
     }
   } else {
-    JsonWriter json;
-    json.begin(F("init"));
-    json.field(F("sensor"), F("tof"));
-    json.field(F("status"), F("not_found"));
-    json.end();
+    printInit(F("tof"), F("not_found"));
   }
 
   // MLX90614
   g_mlxReady = i2cDeviceExists(MLX90614_ADDR);
-  {
-    JsonWriter json;
-    json.begin(F("init"));
-    json.field(F("sensor"), F("temperature"));
-    json.field(F("status"), g_mlxReady ? F("ready") : F("not_found"));
-    json.end();
-  }
+  printInit(F("temperature"), g_mlxReady ? F("ready") : F("not_found"));
 
   // MAX30102
   if (max30102.begin(Wire, I2C_SPEED_STANDARD)) {
@@ -75,17 +66,9 @@ bool initSensors() {
     max30102.setPulseAmplitudeIR(0x2A);
     max30102.setPulseAmplitudeGreen(0);
     g_heartReady = true;
-    JsonWriter json;
-    json.begin(F("init"));
-    json.field(F("sensor"), F("heart"));
-    json.field(F("status"), F("ready"));
-    json.end();
+    printInit(F("heart"), F("ready"));
   } else {
-    JsonWriter json;
-    json.begin(F("init"));
-    json.field(F("sensor"), F("heart"));
-    json.field(F("status"), F("not_found"));
-    json.end();
+    printInit(F("heart"), F("not_found"));
   }
 
   // HX711 weight sensor

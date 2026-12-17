@@ -24,6 +24,7 @@ float readDistanceCM();
 
 // ---- Status output ----
 void printSensorStatus(const char* status = nullptr);  // one JSON line
+void printInit(const __FlashStringHelper* sensor, const __FlashStringHelper* status);
 
 // ---- Hot-swap / rescan ----
 // These never print text: the serial stream carries JSON only. Callers report
