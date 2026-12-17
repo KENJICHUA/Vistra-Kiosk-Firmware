@@ -153,8 +153,8 @@ TestResult testCal() {
 
   static char msgBuf[80];
   snprintf(msgBuf, sizeof(msgBuf),
-           "cal EEPROM valid v2 floor=%.2f temp_scale=%.3f weight_scale=%.4f",
-           g_sensorToFloorCm, g_tempCalScale, g_weightScaleFactor);
+           "cal EEPROM valid v%u floor=%.2f temp_scale=%.3f weight_scale=%.4f",
+           (unsigned)kCalVersion, g_sensorToFloorCm, g_tempCalScale, g_weightScaleFactor);
   return {TEST_PASS, (float)kCalVersion, msgBuf};
 }
 
