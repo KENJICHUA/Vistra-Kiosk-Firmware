@@ -160,9 +160,7 @@ bool reinitHeart() {
 }
 
 bool reinitWeight() {
-  weightSensor.begin(HX711_DOUT_PIN, HX711_SCK_PIN);
-  weightSensor.set_scale(g_weightScaleFactor);
-  weightSensor.set_offset(static_cast<long>(g_weightOffset));
+  beginWeightSensor();
 
   // Bounded read: a missing HX711 must not block the firmware.
   long raw = 0;

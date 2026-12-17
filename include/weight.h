@@ -14,6 +14,7 @@ extern HX711 weightSensor;
 extern bool g_weightReady;
 
 // ---- Weight sensor API ----
+void beginWeightSensor();       // HX711 pins and persisted calibration (no output)
 bool initWeightSensor();        // initialize HX711, apply calibration
 bool readRawWeight(long& raw, unsigned long timeoutMs = WEIGHT_READ_TIMEOUT_MS);
                                 // bounded raw read; false on timeout

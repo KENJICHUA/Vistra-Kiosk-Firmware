@@ -43,33 +43,33 @@ static bool averageRawWeight(byte samples, long& average) {
   return true;
 }
 
-// ---- Weight sensor initialisation ----
-bool initWeightSensor() {
+// ---- Shared HX711 setup: pins and persisted calibration (no output) ----
+void beginWeightSensor() {
   weightSensor.begin(HX711_DOUT_PIN, HX711_SCK_PIN);
 
-  // Apply persisted calibration
+  // The HX711 library sets DOUT to plain INPUT on AVR (its #ifdef ARCH_ESPRESSIF
+  // check is always true), so a missing board leaves the pin floating and
+  // is_ready() sees LOW. Enable the pull-up so an absent chip reads HIGH.
+  pinMode(HX711_DOUT_PIN, INPUT_PULLUP);
   weightSensor.set_scale(g_weightScaleFactor);
   weightSensor.set_offset(static_cast<long>(g_weightOffset));
+}
+
+// ---- Weight sensor initialisation ----
+bool initWeightSensor() {
+  beginWeightSensor();
 
   // If the sensor answers in time, it is ready. The raw value can be zero or
   // negative at rest, so only the timeout decides.
   long raw = 0;
   if (!readRawWeight(raw, WEIGHT_READ_TIMEOUT_MS)) {
     g_weightReady = false;
-    JsonWriter json;
-    json.begin(F("init"));
-    json.field(F("sensor"), F("weight"));
-    json.field(F("status"), F("not_found"));
-    json.end();
+    printInit(F("weight"), F("not_found"));
     return false;
   }
 
   g_weightReady = true;
-  JsonWriter json;
-  json.begin(F("init"));
-  json.field(F("sensor"), F("weight"));
-  json.field(F("status"), F("ready"));
-  json.end();
+  printInit(F("weight"), F("ready"));
   return true;
 }
 
@@ -106,9 +106,8 @@ bool tareWeight(byte samples) {
 
   weightSensor.set_offset(average);
 
-  // Keep the RAM calibration values in sync
+  // Keep the RAM calibration value in sync
   g_weightOffset = static_cast<float>(average);
-  g_weightScaleFactor = weightSensor.get_scale();
 
   return true;
 }
