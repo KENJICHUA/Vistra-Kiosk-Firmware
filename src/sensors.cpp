@@ -43,7 +43,9 @@ bool i2cDeviceExists(uint8_t address) {
 // ---- Sensor initialisation ----
 bool initSensors() {
   // VL53L1X
-  if (vl53l1x.begin(VL53L1X_ADDR, &Wire)) {
+  // Probe the bus first: the Adafruit VL53L1X library retries I2C reads
+  // forever when the sensor does not ACK, so begin() hangs on a missing ToF.
+  if (i2cDeviceExists(VL53L1X_ADDR) && vl53l1x.begin(VL53L1X_ADDR, &Wire)) {
     if (vl53l1x.startRanging()) {
       vl53l1x.setTimingBudget(100);
       g_tofReady = true;
@@ -101,6 +103,12 @@ float readMLXTemperature(uint8_t reg) {
 
 // ---- VL53L1X single distance (cm) ----
 float readDistanceCM() {
+  // A ToF that was unplugged would make the library retry forever.
+  if (!i2cDeviceExists(VL53L1X_ADDR)) {
+    g_tofReady = false;
+    return -1.0f;
+  }
+
   unsigned long timeout = millis();
   while (!vl53l1x.dataReady()) {
     if (millis() - timeout > 1000) {
@@ -123,7 +131,8 @@ float readDistanceCM() {
 // clears the FIFO, which would abort a measurement that is in progress.
 
 bool reinitTof() {
-  if (vl53l1x.begin(VL53L1X_ADDR, &Wire) && vl53l1x.startRanging()) {
+  if (i2cDeviceExists(VL53L1X_ADDR) &&
+      vl53l1x.begin(VL53L1X_ADDR, &Wire) && vl53l1x.startRanging()) {
     vl53l1x.setTimingBudget(100);
     g_tofReady = true;
     return true;
