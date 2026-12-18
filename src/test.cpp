@@ -65,12 +65,10 @@ TestResult testTof() {
     return {TEST_FAIL, distance, "tof read failed or out of range"};
   }
 
-  char msg[64];
-  snprintf(msg, sizeof(msg), "tof distance %.1f cm", distance);
-  // snprintf writes into stack buffer; message pointer must remain valid.
-  // Use a static buffer for the message string.
+  char distBuf[16];
+  dtostrf(distance, 0, 1, distBuf);
   static char msgBuf[64];
-  snprintf(msgBuf, sizeof(msgBuf), "tof distance %.1f cm", distance);
+  snprintf(msgBuf, sizeof(msgBuf), "tof distance %s cm", distBuf);
   return {TEST_PASS, distance, msgBuf};
 }
 
@@ -90,8 +88,12 @@ TestResult testTemp() {
     return {TEST_FAIL, objectTemp, "temp out of valid range"};
   }
 
+  char ambientBuf[16];
+  char objectBuf[16];
+  dtostrf(ambient, 0, 1, ambientBuf);
+  dtostrf(objectTemp, 0, 1, objectBuf);
   static char msgBuf[64];
-  snprintf(msgBuf, sizeof(msgBuf), "temp ambient %.1f C object %.1f C", ambient, objectTemp);
+  snprintf(msgBuf, sizeof(msgBuf), "temp ambient %s C object %s C", ambientBuf, objectBuf);
   return {TEST_PASS, objectTemp, msgBuf};
 }
 
@@ -141,8 +143,10 @@ TestResult testWeight() {
     return {TEST_FAIL, (float)raw, "weight out of range"};
   }
 
+  char weightBuf[16];
+  dtostrf(weightKg, 0, 2, weightBuf);
   static char msgBuf[48];
-  snprintf(msgBuf, sizeof(msgBuf), "weight %.2f kg raw %ld", weightKg, raw);
+  snprintf(msgBuf, sizeof(msgBuf), "weight %s kg raw %ld", weightBuf, raw);
   return {TEST_PASS, weightKg, msgBuf};
 }
 
@@ -151,10 +155,17 @@ TestResult testCal() {
     return {TEST_FAIL, 0.0f, "cal EEPROM calibration invalid"};
   }
 
-  static char msgBuf[80];
+  // The AVR vfprintf does not format floats, so convert them with dtostrf.
+  static char msgBuf[96];
+  char floorBuf[16];
+  char tempBuf[16];
+  char weightBuf[16];
+  dtostrf(g_sensorToFloorCm, 0, 2, floorBuf);
+  dtostrf(g_tempCalScale, 0, 3, tempBuf);
+  dtostrf(g_weightScaleFactor, 0, 4, weightBuf);
   snprintf(msgBuf, sizeof(msgBuf),
-           "cal EEPROM valid v%u floor=%.2f temp_scale=%.3f weight_scale=%.4f",
-           (unsigned)kCalVersion, g_sensorToFloorCm, g_tempCalScale, g_weightScaleFactor);
+           "cal EEPROM valid v%u floor=%s temp_scale=%s weight_scale=%s",
+           (unsigned)kCalVersion, floorBuf, tempBuf, weightBuf);
   return {TEST_PASS, (float)kCalVersion, msgBuf};
 }
 
