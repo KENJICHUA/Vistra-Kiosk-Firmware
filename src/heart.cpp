@@ -6,6 +6,25 @@
 static uint32_t g_irBuffer[HEART_BUFFER_SIZE];
 static uint32_t g_redBuffer[HEART_BUFFER_SIZE];
 
+// ---- Outcome of one measurement attempt ----
+enum HeartStage : uint8_t {
+  HEART_OK = 0,
+  HEART_INSUFFICIENT,      // too few valid windows
+  HEART_UNSTABLE_FILTER,   // too few windows after the outlier filter
+  HEART_UNSTABLE_SPREAD,   // spread above the accepted limits
+  HEART_TRANSIENT          // finger removed, saturated or read error (line printed)
+};
+
+struct HeartResult {
+  HeartStage stage;
+  uint8_t    validWindows;
+  uint8_t    filteredCount;
+  int        bpmSpread;
+  int        spo2Spread;
+  int        finalBPM;
+  int        finalSPO2;
+};
+
 // ---- Internal: acquire one red/IR sample from the FIFO head with timeout ----
 // Use getFIFORed/getFIFOIR + nextSample, so each sample is used exactly once
 // and stays in acquisition order. getRed/getIR return the newest sample, which
@@ -24,43 +43,38 @@ static bool getHeartSample(uint32_t& red, uint32_t& ir, unsigned long timeoutMs 
   return false;
 }
 
-// ---- HEART command ----
-void measureHeart() {
-  if (!g_heartReady) {
-    printJsonStatus(F("heart"), F("sensor_error"));
-    return;
+// ---- Internal: accept one sample during measurement ----
+// Prints the matching status line and returns false on a bad sample.
+static bool acceptHeartSample(uint32_t ir) {
+  if (ir < FINGER_REMOVED_THRESHOLD) {
+    printJsonStatus(F("heart"), F("finger_removed"));
+    return false;
   }
-
-  printJsonStatus(F("heart"), F("waiting_for_finger"));
-
-  // Wait for finger
-  unsigned long fingerWait = millis();
-  while (true) {
-    uint32_t red;
-    uint32_t ir;
-    if (getHeartSample(red, ir, 250) && ir > FINGER_THRESHOLD) {
-      break;
-    }
-    if (millis() - fingerWait > 15000) {
-      printJsonStatus(F("heart"), F("no_finger"));
-      return;
-    }
+  if (ir > FINGER_IR_MAX) {
+    printJsonStatus(F("heart"), F("sensor_saturated"));
+    return false;
   }
+  return true;
+}
 
-  // Stabilize finger
-  printJsonStatus(F("heart"), F("stabilizing"));
-  unsigned long stabilizeTimer = millis();
-  while (millis() - stabilizeTimer < 2000) {
-    uint32_t red;
-    uint32_t ir;
-    if (getHeartSample(red, ir, 250) && ir < FINGER_REMOVED_THRESHOLD) {
-      printJsonStatus(F("heart"), F("finger_removed"));
-      return;
-    }
-  }
+// ---- Internal: one measurement attempt ----
+// The finger is already present and stable.
+static HeartResult measureHeartOnce() {
+  HeartResult res = {};
+  res.stage = HEART_TRANSIENT;
 
+  // Clear the sensor FIFO and the samples the library still holds.
   max30102.clearFIFO();
+  while (max30102.available()) {
+    max30102.nextSample();
+  }
   delay(100);
+
+  // The library reads one slot behind its write head. The first read after a
+  // clear therefore returns an old slot. Drop that sample.
+  uint32_t red;
+  uint32_t ir;
+  getHeartSample(red, ir, 250);
 
   printJsonStatus(F("heart"), F("measuring"));
 
@@ -70,11 +84,10 @@ void measureHeart() {
     uint32_t ir;
     if (!getHeartSample(red, ir)) {
       printJsonStatus(F("heart"), F("read_error"));
-      return;
+      return res;
     }
-    if (ir < FINGER_REMOVED_THRESHOLD) {
-      printJsonStatus(F("heart"), F("finger_removed"));
-      return;
+    if (!acceptHeartSample(ir)) {
+      return res;
     }
     g_redBuffer[i] = red;
     g_irBuffer[i] = ir;
@@ -115,11 +128,10 @@ void measureHeart() {
         uint32_t ir;
         if (!getHeartSample(red, ir)) {
           printJsonStatus(F("heart"), F("read_error"));
-          return;
+          return res;
         }
-        if (ir < FINGER_REMOVED_THRESHOLD) {
-          printJsonStatus(F("heart"), F("finger_removed"));
-          return;
+        if (!acceptHeartSample(ir)) {
+          return res;
         }
         g_redBuffer[i] = red;
         g_irBuffer[i] = ir;
@@ -127,14 +139,12 @@ void measureHeart() {
     }
   }
 
+  res.validWindows = validWindows;
+
   // Minimum valid windows
   if (validWindows < MIN_VALID_HEART_WINDOWS) {
-    JsonWriter json;
-    json.begin(F("heart"));
-    json.field(F("status"), F("insufficient_signal"));
-    json.field(F("valid_windows"), validWindows);
-    json.end();
-    return;
+    res.stage = HEART_INSUFFICIENT;
+    return res;
   }
 
   // Median before filtering
@@ -158,13 +168,9 @@ void measureHeart() {
 
   // Require >= 3 after filtering
   if (filteredCount < MIN_VALID_HEART_WINDOWS) {
-    JsonWriter json;
-    json.begin(F("heart"));
-    json.field(F("status"), F("unstable"));
-    json.field(F("valid_windows"), validWindows);
-    json.field(F("filtered_windows"), filteredCount);
-    json.end();
-    return;
+    res.stage = HEART_UNSTABLE_FILTER;
+    res.filteredCount = filteredCount;
+    return res;
   }
 
   // Sort final values
@@ -179,33 +185,118 @@ void measureHeart() {
   int bpmSpread = maxBPM - minBPM;
   int spo2Spread = maxSpO2 - minSpO2;
 
-  // Final stability
-  if (bpmSpread > HEART_MAX_SPREAD_BPM || spo2Spread > SPO2_MAX_SPREAD) {
+  res.filteredCount = filteredCount;
+  res.bpmSpread = bpmSpread;
+  res.spo2Spread = spo2Spread;
+
+  // Final stability: relaxed limits for an accepted result.
+  if (bpmSpread > HEART_ACCEPT_SPREAD_BPM || spo2Spread > SPO2_ACCEPT_SPREAD) {
+    res.stage = HEART_UNSTABLE_SPREAD;
+    return res;
+  }
+
+  res.finalBPM = medianInt(filteredBPM, filteredCount);
+  res.finalSPO2 = medianInt(filteredSPO2, filteredCount);
+  res.stage = HEART_OK;
+  return res;
+}
+
+// ---- HEART command ----
+void measureHeart() {
+  if (!g_heartReady) {
+    printJsonStatus(F("heart"), F("sensor_error"));
+    return;
+  }
+
+  printJsonStatus(F("heart"), F("waiting_for_finger"));
+
+  // Sustained finger detection with an upper saturation limit.
+  uint32_t red;
+  uint32_t ir;
+  uint8_t fingerCount = 0;
+  unsigned long fingerWait = millis();
+  while (true) {
+    if (getHeartSample(red, ir, 250) &&
+        ir > FINGER_THRESHOLD && ir <= FINGER_IR_MAX) {
+      if (++fingerCount >= HEART_FINGER_CONFIRM_SAMPLES) {
+        break;
+      }
+    } else {
+      fingerCount = 0;
+    }
+    if (millis() - fingerWait > 15000) {
+      printJsonStatus(F("heart"), F("no_finger"));
+      return;
+    }
+  }
+
+  // Stabilize finger
+  printJsonStatus(F("heart"), F("stabilizing"));
+  unsigned long stabilizeTimer = millis();
+  while (millis() - stabilizeTimer < 2000) {
+    if (getHeartSample(red, ir, 250) && !acceptHeartSample(ir)) {
+      return;
+    }
+  }
+
+  // Retry once when the collected windows are unstable.
+  HeartResult res;
+  for (uint8_t attempt = 0; attempt < 2; attempt++) {
+    res = measureHeartOnce();
+    if (res.stage != HEART_UNSTABLE_FILTER &&
+        res.stage != HEART_UNSTABLE_SPREAD) {
+      break;
+    }
+  }
+
+  if (res.stage == HEART_TRANSIENT) {
+    return;
+  }
+
+  if (res.stage == HEART_INSUFFICIENT) {
     JsonWriter json;
     json.begin(F("heart"));
-    json.field(F("status"), F("unstable"));
-    json.field(F("valid_windows"), validWindows);
-    json.field(F("filtered_windows"), filteredCount);
-    json.field(F("bpm_spread"), bpmSpread);
-    json.field(F("spo2_spread"), spo2Spread);
+    json.field(F("status"), F("insufficient_signal"));
+    json.field(F("valid_windows"), res.validWindows);
     json.end();
     return;
   }
 
-  // Final result
-  int finalBPM = medianInt(filteredBPM, filteredCount);
-  int finalSPO2 = medianInt(filteredSPO2, filteredCount);
+  if (res.stage == HEART_UNSTABLE_FILTER) {
+    JsonWriter json;
+    json.begin(F("heart"));
+    json.field(F("status"), F("unstable"));
+    json.field(F("valid_windows"), res.validWindows);
+    json.field(F("filtered_windows"), res.filteredCount);
+    json.end();
+    return;
+  }
+
+  if (res.stage == HEART_UNSTABLE_SPREAD) {
+    JsonWriter json;
+    json.begin(F("heart"));
+    json.field(F("status"), F("unstable"));
+    json.field(F("valid_windows"), res.validWindows);
+    json.field(F("filtered_windows"), res.filteredCount);
+    json.field(F("bpm_spread"), res.bpmSpread);
+    json.field(F("spo2_spread"), res.spo2Spread);
+    json.end();
+    return;
+  }
+
+  int finalBPM = res.finalBPM;
+  int finalSPO2 = res.finalSPO2;
 
   // Apply heart calibration to BPM only; SpO2 is a percentage and stays raw.
   finalBPM = static_cast<int>(finalBPM * g_heartCalScale + g_heartCalOffset);
   if (finalBPM < MIN_BPM) finalBPM = MIN_BPM;
   if (finalBPM > MAX_BPM) finalBPM = MAX_BPM;
 
-  // Stability label
+  // Stability label: strict limits
   const char* stability;
-  if (bpmSpread <= 5 && spo2Spread <= 1) {
+  if (res.bpmSpread <= 5 && res.spo2Spread <= 1) {
     stability = "excellent";
-  } else if (bpmSpread <= 9 && spo2Spread <= 2) {
+  } else if (res.bpmSpread <= 9 && res.spo2Spread <= 2) {
     stability = "good";
   } else {
     stability = "acceptable";
@@ -237,10 +328,10 @@ void measureHeart() {
   json.field(F("status"), F("success"));
   json.field(F("bpm"), finalBPM);
   json.field(F("spo2"), finalSPO2);
-  json.field(F("valid_windows"), validWindows);
-  json.field(F("accepted_windows"), filteredCount);
-  json.field(F("bpm_spread"), bpmSpread);
-  json.field(F("spo2_spread"), spo2Spread);
+  json.field(F("valid_windows"), res.validWindows);
+  json.field(F("accepted_windows"), res.filteredCount);
+  json.field(F("bpm_spread"), res.bpmSpread);
+  json.field(F("spo2_spread"), res.spo2Spread);
   json.field(F("stability"), stability);
   json.field(F("bpm_range"), bpmRange);
   json.field(F("spo2_range"), spo2Range);

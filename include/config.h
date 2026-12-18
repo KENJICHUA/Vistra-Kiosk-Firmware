@@ -48,8 +48,9 @@ static constexpr int    MIN_BPM                     = 40;
 static constexpr int    MAX_BPM                     = 200;
 static constexpr int    MIN_SPO2                    = 80;
 static constexpr int    MAX_SPO2                    = 100;
-static constexpr int    HEART_MAX_SPREAD_BPM        = 12;
-static constexpr int    SPO2_MAX_SPREAD             = 4;
+// Relaxed limits for an accepted result. The stability label stays strict.
+static constexpr int    HEART_ACCEPT_SPREAD_BPM     = 20;
+static constexpr int    SPO2_ACCEPT_SPREAD          = 6;
 // Outlier rejection
 static constexpr int    BPM_OUTLIER_LIMIT           = 15;
 static constexpr int    SPO2_OUTLIER_LIMIT          = 4;
