@@ -12,6 +12,8 @@ bool g_weightReady = false;
 // connected. Always wait with a timeout first so a missing scale cannot hang.
 bool readRawWeight(long& raw, unsigned long timeoutMs) {
   if (!weightSensor.wait_ready_timeout(timeoutMs)) {
+    // A missing HX711 must be reported so RESCAN can find it again.
+    g_weightReady = false;
     return false;
   }
   raw = weightSensor.read();
