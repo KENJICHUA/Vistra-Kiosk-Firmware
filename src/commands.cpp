@@ -204,12 +204,20 @@ static void calSave() {
   }
 }
 
+// Keep the weight sensor in RAM in step with the calibration values.
+static void applyWeightCalibration() {
+  weightSensor.set_scale(g_weightScaleFactor);
+  weightSensor.set_offset(static_cast<long>(g_weightOffset));
+}
+
 static void calLoad() {
   calibrationInit();
+  applyWeightCalibration();
 }
 
 static void calReset() {
   calibrationReset();
+  applyWeightCalibration();
   printJsonStatus(F("calibration"), F("reset"));
 }
 
